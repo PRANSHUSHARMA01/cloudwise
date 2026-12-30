@@ -1,0 +1,114 @@
+# 1. Project overview
+
+- **Project name:** CloudWise
+- **Name and roll number:** `<your full name>` · `<your university roll number>`
+- **Problem chosen:** Problem 2 · CloudWise (service-model and cost advisor)
+- **Summary (15 words or fewer):** Recommends a cloud service and deployment model, compares monthly costs, simulates elastic scaling.
+
+# 2. System parameters
+
+| Parameter | Value |
+|---|---|
+| Target utilisation | 70% per instance |
+| Minimum instances | 1, every hour |
+| Scale-up delay | 1 hour |
+
+All parameters and every price of the ABES Cloud rate card live in one file: [`src/config/params.ts`](src/config/params.ts).
+
+# 3. Technical architecture
+
+![Architecture](docs/architecture.png)
+
+| Layer | Runs on | Service model | Why |
+|---|---|---|---|
+| Frontend (UI) | Vercel Hobby (Next.js pages, CDN) | PaaS | We ship code only; the platform handles servers, TLS and CDN. |
+| Backend (API) | Vercel serverless functions (Next.js route handlers) | PaaS (serverless) | Scales per request and to zero when idle; no OS to manage. |
+| Database | Neon Postgres (free) | PaaS (managed database) | Saved scenarios must survive restarts, so state lives outside the app. |
+| Object storage | Not used | – | Not needed. |
+| Code | GitHub (public) | SaaS | Hosts the repo and triggers deploys. |
+
+Deployment model: **public cloud**. The app is **stateless**: nothing important lives in server memory or on disk. Secrets are environment variables only.
+
+# 4. Proof of zero cost
+
+| Service | Free plan used |
+|---|---|
+| Vercel | Hobby |
+| Neon | Free (1 GB, scales to zero) |
+| GitHub | Free, public repo |
+| Hugging Face (optional bonus) | Free token, no card |
+
+No card was entered anywhere and no paid or pay-as-you-go plan was started.
+
+# 5. Scaling to 800 users
+
+If all 800 students open the app at once: the pages are served from Vercel's CDN, and every API call runs in its own serverless function, so compute scales out automatically. **The database fails first.** Neon's free plan has a small connection limit and a cold start after 5 idle minutes, so a burst of saves could queue or time out (each function uses a pool of at most 3 connections). Reading `/api/estimate` never touches the database, so the core advisor keeps working. To handle more: use Neon's pooled connection string (PgBouncer), cache scenario pages, and rely on elasticity (more function instances) for the rest. In the simulator's own terms: 800 users is the "exam results day" curve, and it shows why elastic scaling beats a fixed server sized for the peak.
+
+# 6. Setup and API
+
+```bash
+git clone <repo-url> && cd cloudwise
+npm install
+cp .env.example .env.local     # fill in the values
+npm run dev                    # http://localhost:3000
+npm test                       # engine and database tests
+```
+
+Variables (names only, see `.env.example`): `DATABASE_URL`, `ROLL_NO`, `HF_TOKEN` (optional), `HF_MODEL` (optional). The table is created automatically on first use.
+
+### Running locally with a real database (no Postgres install)
+
+The app uses the normal `pg` driver against whatever `DATABASE_URL` points at. For local development, `scripts/local-db.mjs` serves **PGlite** (Postgres compiled to WASM) over the Postgres wire protocol, so saves, scenario pages and the compare view work end-to-end without installing a database server.
+
+```bash
+# terminal 1 — Postgres wire server on 127.0.0.1:55432, data in .local/pglite-data
+npm run db:local
+
+# terminal 2 — Next.js on http://localhost:3000
+npm run dev
+```
+
+`.env.local` for local development:
+
+```bash
+DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres
+ROLL_NO=local-dev            # placeholder — replace with your real roll number (shown by GET /health)
+```
+
+In production (Vercel + Neon) set `DATABASE_URL` to the Neon/Supabase connection string and leave `db:local` out — the app code path is identical. `.env.local`, `.local/` and `.rea/` are git-ignored. `npx tsc --noEmit` type-checks and `npm run build` produces the production bundle.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | `{ "roll_no": "...", "problem": 2, "commit": "a1b2c3d" }` |
+| `POST /api/estimate` | Workload JSON in, full cost breakdown JSON out |
+| `POST /api/scenarios` | Save `{ name, workload }`, returns `{ id, url }` |
+| `GET /api/scenarios` | List saved scenarios |
+| `GET /api/scenarios/{id}` | One saved scenario |
+| `POST /api/parse` | `{ text }` in plain English, returns form values (bonus) |
+
+### `POST /api/estimate`
+
+```bash
+curl -X POST https://YOUR-APP.vercel.app/api/estimate -H "Content-Type: application/json" -d '{
+  "users": 800,
+  "curve": [8,5,4,4,5,12,30,90,180,240,260,220,160,190,230,210,150,90,70,80,60,40,20,12],
+  "storageGb": 200,
+  "dataOutGb": 150,
+  "needsOsControl": false,
+  "dataOnCampus": false,
+  "sharedWithIncubator": false
+}'
+```
+
+`curve` is 24 numbers (requests per second for hours 0 to 23). `sharedWithIncubator` is optional. An optional `"target": "small" | "medium" | "large" | "paas"` picks the size the elasticity simulator uses. Response fields: `recommendation`, `options[]` (compute, storage, transfer, total for on-demand IaaS, reserved IaaS, PaaS, SaaS, on-premise), `elasticity` (hourly rows, waste %, saving, breach hours), `breakEven`, `mixedPlan`, `hybridPlan`. Bad input returns `422` with a `details` list; invalid JSON returns `400`.
+
+# 7. Important links
+
+- Live demo: `<deployed URL>`
+- Health: `<deployed URL>/health`
+- GitHub: `<repo URL>`
+- Demo video: `<unlisted YouTube or Drive link>`
+
+# 8. Declaration
+
+This is my own individual work, done in the 48 hours, and I can explain every part. AI tools used: `<name the tools and what for, e.g. "Claude, for planning and a first draft of the UI; I reviewed and understood all code">`.
