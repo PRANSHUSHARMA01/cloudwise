@@ -17,7 +17,9 @@ All parameters and every price of the ABES Cloud rate card live in one file: [`s
 
 # 3. Technical architecture
 
-![Architecture](docs/architecture.png)
+![CloudWise architecture: the sizing bench](docs/architecture.png)
+
+*The CloudWise sizing bench — an isometric working model of one deploy. Open [`docs/architecture.html`](docs/architecture.html) for the interactive version: click the bench (or press Enter) to run a request from the intake console through the API gate and advisor engine, across five service-model rollers to the cost dial, the estimate tray and the Neon vault. `docs/architecture.svg` is the static vector; `node scripts/architecture/build.mjs` regenerates all three.*
 
 | Layer | Runs on | Service model | Why |
 |---|---|---|---|
