@@ -52,4 +52,7 @@ export const LIMITS = {
   maxGb: 10_000_000,
 } as const;
 
-export const ROLL_NO_FALLBACK = "set-ROLL_NO-env-var";
+/** Submission identity — returned by GET /health even when ROLL_NO is not set. */
+export const ROLL_NO_FALLBACK = "2500320100845";
+export const STUDENT_NAME = "Pranshu Sharma";
+export const PROBLEM = 2;

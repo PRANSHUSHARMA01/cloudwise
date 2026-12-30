@@ -1,8 +1,8 @@
 # 1. Project overview
 
 - **Project name:** CloudWise
-- **Name and roll number:** `<your full name>` · `<your university roll number>`
-- **Problem chosen:** Problem 2 · CloudWise (service-model and cost advisor)
+- **Name and roll number:** Pranshu Sharma · 2500320100845
+- **Problem chosen:** Problem Statement 2 · CloudWise (service-model and cost advisor)
 - **Summary (15 words or fewer):** Recommends a cloud service and deployment model, compares monthly costs, simulates elastic scaling.
 
 # 2. System parameters
@@ -72,14 +72,22 @@ npm run dev
 
 ```bash
 DATABASE_URL=postgres://postgres@127.0.0.1:55432/postgres
-ROLL_NO=local-dev            # placeholder — replace with your real roll number (shown by GET /health)
+ROLL_NO=2500320100845
 ```
 
-In production (Vercel + Neon) set `DATABASE_URL` to the Neon/Supabase connection string and leave `db:local` out — the app code path is identical. `.env.local`, `.local/` and `.rea/` are git-ignored. `npx tsc --noEmit` type-checks and `npm run build` produces the production bundle.
+In production (Vercel + Neon, or Render + Neon) set `DATABASE_URL` to the Neon/Supabase pooled connection string and leave `db:local` out — the app code path is identical. `.env.local`, `.local/` and `.rea/` are git-ignored. `npx tsc --noEmit` type-checks and `npm run build` produces the production bundle.
+
+### Backend and database deployment (Vercel + Neon)
+
+The backend is the Next.js server itself: `/health`, `/api/estimate`, `/api/parse` and `/api/scenarios/*` are route handlers in `src/app`, deployed together with the frontend.
+
+1. **Neon (database):** create a free project at neon.tech, copy the **pooled** connection string (`postgresql://...?sslmode=require`). The `scenarios` table is created automatically on first use.
+2. **Vercel (backend + frontend):** import `https://github.com/PRANSHUSHARMA01/cloudwise`, then add environment variables `DATABASE_URL` (Neon pooled string), `ROLL_NO=2500320100845`, and optionally `HF_TOKEN` / `HF_MODEL`. Deploy — `VERCEL_GIT_COMMIT_SHA` is returned by `/health` automatically.
+3. **Render alternative:** `render.yaml` in the repo root is a Blueprint (build `npm ci && npm run build`, start `npm run start`, health check `/health`). Create a Blueprint from the repo on Render and paste the Neon `DATABASE_URL` when prompted.
 
 | Endpoint | What it does |
 |---|---|
-| `GET /health` | `{ "roll_no": "...", "problem": 2, "commit": "a1b2c3d" }` |
+| `GET /health` | `{ "roll_no": "2500320100845", "problem": 2, "commit": "a1b2c3d", "name": "Pranshu Sharma", "problem_statement": "Problem Statement 2", "status": "ok" }` |
 | `POST /api/estimate` | Workload JSON in, full cost breakdown JSON out |
 | `POST /api/scenarios` | Save `{ name, workload }`, returns `{ id, url }` |
 | `GET /api/scenarios` | List saved scenarios |
@@ -102,13 +110,18 @@ curl -X POST https://YOUR-APP.vercel.app/api/estimate -H "Content-Type: applicat
 
 `curve` is 24 numbers (requests per second for hours 0 to 23). `sharedWithIncubator` is optional. An optional `"target": "small" | "medium" | "large" | "paas"` picks the size the elasticity simulator uses. Response fields: `recommendation`, `options[]` (compute, storage, transfer, total for on-demand IaaS, reserved IaaS, PaaS, SaaS, on-premise), `elasticity` (hourly rows, waste %, saving, breach hours), `breakEven`, `mixedPlan`, `hybridPlan`. Bad input returns `422` with a `details` list; invalid JSON returns `400`.
 
-# 7. Important links
+# 7. Evaluator access
+
+- **Test login for evaluators:** not applicable — CloudWise has no accounts, sign-in or paywall. Every page (`/`, `/advisor`, `/scenarios`, `/compare`, `/how-we-decide`) and every API endpoint is public and works without logging in, so evaluators can test the full flow directly.
+- **Backend base URL (after deploy):** `https://<deployed-host>/health` returns the JSON above; API calls go to `https://<deployed-host>/api/estimate`, `/api/scenarios`, `/api/parse`.
+
+# 8. Important links
 
 - Live demo: `<deployed URL>`
 - Health: `<deployed URL>/health`
-- GitHub: `<repo URL>`
+- GitHub: https://github.com/PRANSHUSHARMA01/cloudwise
 - Demo video: `<unlisted YouTube or Drive link>`
 
-# 8. Declaration
+# 9. Declaration
 
 This is my own individual work, done in the 48 hours, and I can explain every part. AI tools used: `<name the tools and what for, e.g. "Claude, for planning and a first draft of the UI; I reviewed and understood all code">`.

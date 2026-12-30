@@ -1,0 +1,25 @@
+# Render Blueprint — one-click deploy of the CloudWise backend + frontend.
+# The Next.js server hosts both the UI and the API (/health, /api/*).
+# Database: create a free Neon Postgres project and paste its pooled
+# connection string as DATABASE_URL when Render asks for it.
+services:
+  - type: web
+    name: cloudwise
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ROLL_NO
+        value: "2500320100845"
+      - key: DATABASE_URL
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      - key: HF_MODEL
+        sync: false
